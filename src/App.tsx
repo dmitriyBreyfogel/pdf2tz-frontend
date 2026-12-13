@@ -30,7 +30,10 @@ function App() {
 
   useEffect(() => {
     getModels().then((items) => items.map(toModel)).then((items) => {
-      if (items.length > 0) { setModels(items); setSelectedModel(items[0]) }
+      if (items.length > 0) {
+        setModels(items)
+        setSelectedModel((current) => items.find((item) => item.id === current.id) ?? items[0])
+      }
     }).catch(() => undefined)
   }, [])
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.documentUrl) }, [result])
