@@ -25,7 +25,6 @@ function App() {
   const [result, setResult] = useState<GeneratedDocument | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const [showUp, setShowUp] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -37,11 +36,6 @@ function App() {
     }).catch(() => undefined)
   }, [])
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.documentUrl) }, [result])
-  useEffect(() => {
-    const update = () => setShowUp(window.scrollY > window.innerHeight * .55)
-    window.addEventListener('scroll', update, { passive: true }); update()
-    return () => window.removeEventListener('scroll', update)
-  }, [])
 
   const accept = (candidate?: File) => {
     if (candidate?.type === 'application/pdf' || candidate?.name.toLowerCase().endsWith('.pdf')) { setFile(candidate); setError(null) }
@@ -78,17 +72,15 @@ function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href="#start" aria-label="pdf2tz — к началу"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>pdf2tz</span></a>
-      <nav aria-label="Разделы"><a href="#limits">Ограничения</a><a href="#process">Как работает</a><a href="#data">Данные</a></nav>
-      <span className="environment-badge">beta</span>
+      <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>pdf2tz</span></div>
     </header>
 
-    <main>
-      <section id="start" className="hero-screen" aria-labelledby="page-title">
-        <div className="hero-heading"><p className="section-label">Подготовка документа</p><h1 id="page-title">Техническое задание<br />на обслуживание</h1><p>Загрузите инструкцию медицинского изделия — сервис подготовит DOCX и соберёт список расходных материалов.</p></div>
-        <div className={`workspace ${result ? 'has-result' : ''}`}>
+    <main className="app-main">
+      <section className="workspace-section" aria-labelledby="page-title">
+        <div className="page-heading"><p className="section-label">Рабочая область</p><h1 id="page-title">Техническое задание на обслуживание</h1><p>Загрузите PDF-инструкцию, выберите модель и получите DOCX со списком расходных материалов.</p></div>
+        <div className="workspace">
           <section className="input-panel" aria-label="Исходные данные">
-            <div className="panel-head"><div><p className="section-label">Новый документ</p><h2>Инструкция и модель</h2></div><span className="step-badge">PDF → DOCX</span></div>
+            <div className="panel-head"><div><p className="section-label">Новый документ</p><h2>Инструкция и модель</h2></div></div>
             <div className={`dropzone ${dragging ? 'is-dragging' : ''} ${file ? 'has-file' : ''}`} onDrop={onDrop} onDragOver={(event) => event.preventDefault()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onClick={() => inputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => event.key === 'Enter' && inputRef.current?.click()}>
               <input ref={inputRef} type="file" accept="application/pdf" onChange={onFileInput} />
               {file ? <><span className="file-icon">PDF</span><div className="file-details"><b>{file.name}</b><span>{(file.size / 1024 / 1024).toFixed(1)} МБ · готов к обработке</span></div><button className="remove-file" onClick={(event) => { event.stopPropagation(); setFile(null); setError(null); clearResult() }} aria-label="Удалить файл">×</button></> : <><span className="upload-icon" aria-hidden="true">↑</span><b>Перетащите инструкцию сюда</b><span>или выберите PDF на компьютере</span><small>Текстовый слой PDF · до 200 МБ</small></>}
@@ -100,18 +92,14 @@ function App() {
           <ResultPanel document={result} copied={copied} onCopy={copyConsumables} />
         </div>
         {progress !== null && !result && <div className="generation-panel" aria-live="polite"><div><span className="pulse" />Формируем ТЗ <strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div><p>{steps[step]}</p></div>}
+        <p className="workspace-note">Выбранные фрагменты инструкции передаются через RouterAI выбранной модели. Сверьте готовое ТЗ с исходным PDF перед применением.</p>
       </section>
-
-      <section id="limits" className="info-screen limits-screen"><div className="screen-number">01</div><div className="screen-copy"><p className="section-label">Ограничения</p><h2>Результат опирается<br />на инструкцию.</h2><p>Сервис составляет черновик по выбранным фрагментам инструкции. Модель может пропустить работу или ошибиться в деталях, поэтому сверьте готовое ТЗ с исходным PDF.</p></div><div className="limits-layout"><div className="screen-card"><h3>Перед загрузкой</h3><ul><li>Один PDF-файл с текстовым слоем.</li><li>Инструкция может быть на любом языке.</li><li>Проверьте готовое ТЗ перед применением.</li></ul></div><div className="evidence-flow" aria-label="Схема контроля источника"><div><span>01</span><b>PDF</b><small>Исходная инструкция</small></div><i>→</i><div><span>02</span><b>Фрагменты</b><small>Данные для модели</small></div><i>→</i><div><span>03</span><b>ТЗ</b><small>Требует проверки</small></div></div></div></section>
-      <section id="process" className="info-screen process-screen"><div className="screen-number">02</div><div className="screen-copy"><p className="section-label">Как работает</p><h2>Пять этапов<br />одного запроса.</h2><p>На каждом этапе сохраняется связь с источником — от инструкции до готовой строки в документе.</p></div><div className="process-layout"><ol className="process-list"><li><span>01</span>Читаем структуру и полезные таблицы PDF.</li><li><span>02</span>Выбираем фрагменты о техническом обслуживании.</li><li><span>03</span>Находим работы, периодичность и расходники.</li><li><span>04</span>Проверяем РУ в реестре Росздравнадзора.</li><li><span>05</span>Собираем DOCX по утверждённому шаблону.</li></ol><div className="document-scheme" aria-label="Структура результата"><div className="scheme-caption">На выходе</div><div className="scheme-head"><span>Название МИ</span><span>Периодичность</span></div><div className="scheme-row"><b>Очистка оптики</b><small>Еженедельно</small></div><div className="scheme-row"><b>Контроль соединений</b><small>Ежемесячно</small></div><div className="scheme-row"><b>Проверка функций</b><small>Ежегодно</small></div><div className="scheme-foot">DOCX + перечень расходников</div></div></div></section>
-      <section id="data" className="info-screen data-screen"><div className="screen-number">03</div><div className="screen-copy"><p className="section-label">Данные и проверка</p><h2>Прозрачный<br />рабочий процесс.</h2><p>PDF загружается на сервер. Для генерации ТЗ выбранные фрагменты текста передаются через RouterAI выбранной модели. Расходники выводятся отдельным списком.</p></div><div className="data-layout"><div className="data-map" aria-label="Маршрут данных"><div className="data-node source"><span>PDF</span><b>Ваша инструкция</b><small>Загружается для обработки</small></div><i>↓</i><div className="data-node"><span>Анализ</span><b>Выбранные фрагменты</b><small>Передаются модели</small></div><i>↓</i><div className="data-node result"><span>Результат</span><b>DOCX и список</b><small>Скачивание и копирование</small></div></div><div className="screen-card registry-card"><h3>Регистрационный номер</h3><p>Проверяем только открытый реестр Росздравнадзора. В ТЗ попадёт единственное совпавшее РУ; для просроченного номера будет добавлена соответствующая отметка.</p></div></div></section>
     </main>
-    {showUp && <button className="scroll-up" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Вернуться к подготовке ТЗ">↑</button>}
   </div>
 }
 
 function ResultPanel({ document, copied, onCopy }: { document: GeneratedDocument | null; copied: boolean; onCopy: () => void }) {
-  if (!document) return <aside className="result-panel empty"><span className="result-mark">✓</span><h2>Здесь появится результат</h2><p>После генерации в этом месте можно будет скачать готовое ТЗ и скопировать список расходных материалов.</p></aside>
+  if (!document) return <aside className="result-panel empty"><p className="section-label">Результат</p><h2>Расходные материалы</h2><p>После генерации здесь появится список расходников, а готовое ТЗ можно будет скачать в формате DOCX.</p></aside>
   const consumables = document.consumables as Consumable[]
   return <aside className="result-panel" aria-label="Результат генерации"><div className="result-title"><div><p className="section-label">Готово</p><h2>Расходные материалы</h2></div><span>{consumables.length}</span></div><button className="copy-button" onClick={onCopy}>{copied ? 'Скопировано' : 'Копировать список'}<i>⧉</i></button>{consumables.length === 0 ? <p className="empty-list">Модель не выделила расходники. Сверьте результат с инструкцией.</p> : <ol className="consumables-list">{consumables.map((item, index) => <li key={`${item.name}-${index}`}><b>{item.name}</b>{item.purpose && <span>{item.purpose}</span>}{item.consumptionRate && <small>{item.consumptionRate}</small>}</li>)}</ol>}</aside>
 }
